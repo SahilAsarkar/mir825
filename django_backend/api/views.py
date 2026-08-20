@@ -1279,7 +1279,6 @@ class StepUploadView(APIView):
             original_filename=orig_filename,
             storage_path=file_path,
             document_type='Onboarding Evidence',
-            direction='Client → OneSmarter',
             file_size=len(buf),
             status='Executed',
             uploaded_by='Admin User'

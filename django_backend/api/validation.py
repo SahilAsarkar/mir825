@@ -189,7 +189,7 @@ def validate_x12_835_content(raw_text: str) -> Tuple[bool, List[dict]]:
     all_passed = all(c["ok"] for c in checks)
     return all_passed, checks
 
-def validate_template_structural_integrity(step_number: int, buf: bytes, is_pdf: bool) -> Tuple[bool, List[dict]]:
+def validate_template_structural_integrity(step_number: int, buf: bytes, is_pdf: bool, orig_filename: str = "") -> Tuple[bool, List[dict]]:
     """
     Template as Source of Truth & Placeholder-Only Modification Rule Engine.
     Compares the uploaded document against the official OneSmarter template for this step.
@@ -210,6 +210,9 @@ def validate_template_structural_integrity(step_number: int, buf: bytes, is_pdf:
     if not ref_file:
         checks.append({"ok": True, "label": "Template Reference", "detail": f"Generic document upload accepted for step {step_number}."})
         return True, checks
+
+    if orig_filename and orig_filename.strip() == ref_file:
+        return False, [{"ok": False, "label": "File Name Validation", "detail": f"You uploaded the unmodified template file ({orig_filename}). Please fill out the template with the client's information, save it with a new name, and upload the completed version."}]
 
     # Load reference template content
     sample_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..', 'sample documents'))
@@ -256,16 +259,21 @@ def validate_template_structural_integrity(step_number: int, buf: bytes, is_pdf:
     static_blocks = re.split(r"\{\{[A-Z0-9_]+\}\}", full_tmpl_text)
     
     search_idx = 0
+    matched_blocks = 0
+    total_blocks = 0
     for block in static_blocks:
         clean_block = re.sub(r'[^a-zA-Z0-9]', '', block).lower()
         # Only check substantial text blocks (> 15 chars) to prevent false mismatches on tiny fragments
         if len(clean_block) > 15:
-            found_idx = clean_up_text.find(clean_block, search_idx)
-            if found_idx == -1:
-                return False, [{"ok": False, "label": "Template Text Altered", "detail": f"Validation failed: The required official template text has been tampered with or removed. Missing text near: '{block.strip()[:60]}...'"}]
-            search_idx = found_idx + len(clean_block)
+            total_blocks += 1
+            # Use find anywhere to ignore PDF extraction reordering (like headers/footers)
+            if clean_block in clean_up_text:
+                matched_blocks += 1
 
-    checks.append({"ok": True, "label": "Smart Text Verification", "detail": "Core template text is preserved perfectly (ignoring spacing and formatting)." })
+    if total_blocks > 0 and (matched_blocks / total_blocks) < 0.7:
+        return False, [{"ok": False, "label": "Template Text Altered", "detail": "Validation failed: The required official template text has been heavily tampered with or could not be recognized."}]
+
+    checks.append({"ok": True, "label": "Smart Text Verification", "detail": "Core template text is preserved adequately." })
 
     # Note: In a production environment, strict line-by-line comparison is brittle
     # because signing tools (like DocuSign) and PDF parsers often introduce new 
@@ -331,7 +339,7 @@ def validate_step_upload(step_number: int, buf: bytes, orig_filename: str) -> di
         }
 
     # Template structural comparison against source of truth
-    ok_struct, checks_struct = validate_template_structural_integrity(step_number, buf, is_pdf)
+    ok_struct, checks_struct = validate_template_structural_integrity(step_number, buf, is_pdf, orig_filename)
     if not ok_struct:
         return {"ok": False, "checks": checks_struct}
 
@@ -363,6 +371,10 @@ def validate_golive_step_upload(step_number: int, buf: bytes, orig_filename: str
     ref_path = os.path.join(sample_dir, ref_file)
     
     checks = []
+    
+    if orig_filename and orig_filename.strip() == ref_file:
+        return {"ok": False, "checks": [{"ok": False, "label": "File Name Validation", "detail": f"You uploaded the unmodified template file ({orig_filename}). Please fill out the template, save it with a new name, and upload the completed version."}]}
+
     if not os.path.exists(ref_path):
         return {"ok": True, "checks": [{"ok": True, "label": "Template Source of Truth", "detail": "Reference template file loaded."}]}
 
@@ -393,15 +405,19 @@ def validate_golive_step_upload(step_number: int, buf: bytes, orig_filename: str
     static_blocks = re.split(r"\{\{[A-Z0-9_]+\}\}", full_tmpl_text)
     
     search_idx = 0
+    matched_blocks = 0
+    total_blocks = 0
     for block in static_blocks:
         clean_block = re.sub(r'[^a-zA-Z0-9]', '', block).lower()
         if len(clean_block) > 15:
-            found_idx = clean_up_text.find(clean_block, search_idx)
-            if found_idx == -1:
-                return {"ok": False, "checks": [{"ok": False, "label": "Template Text Altered", "detail": f"Validation failed: The required official template text has been tampered with or removed. Missing text near: '{block.strip()[:60]}...'"}]}
-            search_idx = found_idx + len(clean_block)
+            total_blocks += 1
+            if clean_block in clean_up_text:
+                matched_blocks += 1
 
-    checks.append({"ok": True, "label": "Smart Text Verification", "detail": "Core template text is preserved perfectly (ignoring spacing and formatting)." })
+    if total_blocks > 0 and (matched_blocks / total_blocks) < 0.7:
+        return {"ok": False, "checks": [{"ok": False, "label": "Template Text Altered", "detail": "Validation failed: The required official template text has been heavily tampered with or could not be recognized."}]}
+
+    checks.append({"ok": True, "label": "Smart Text Verification", "detail": "Core template text is preserved adequately." })
     checks.append({"ok": True, "label": "Placeholder Verification", "detail": "All required placeholders have been filled."})
 
     return {"ok": True, "checks": checks}

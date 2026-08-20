@@ -5,6 +5,7 @@ Runs entirely locally using open-source PyX12 library.
 """
 
 import io
+import sys
 import json
 import logging
 import pyx12.params
@@ -115,42 +116,56 @@ class PyX12Validator:
         # 3. Validate using pyx12.x12n_document.x12n_document
         src_val = io.StringIO(edi_text)
         param = pyx12.params.params()
-        fd_json = io.StringIO()
+        
+        old_stdout = sys.stdout
+        old_stderr = sys.stderr
+        captured_output = io.StringIO()
+        sys.stdout = captured_output
+        sys.stderr = captured_output
 
+        is_valid_doc = False
         try:
-            is_valid_doc = pyx12.x12n_document.x12n_document(param, src_val, None, None, fd_json=fd_json)
+            is_valid_doc = pyx12.x12n_document.x12n_document(param, src_val, None, None)
         except Exception as val_err:
             logger.error("PyX12 validation exception: %s", val_err)
-            return {
-                "valid": False,
-                "validator_engine": "Validated using PyX12",
-                "status_message": f"PyX12 validation error: {str(val_err)}",
-                "total_segments": total_segments,
-                "claims": claims_count,
-                "errors": [{
-                    "line": 0,
-                    "segment": "X12",
-                    "element": None,
-                    "severity": "error",
-                    "code": "PYX12_VALIDATION_ERROR",
-                    "message": f"PyX12 validation failed: {str(val_err)}"
-                }],
-                "warnings": [],
-                "segment_summary": segment_summary
-            }
+            is_valid_doc = False
+        finally:
+            sys.stdout = old_stdout
+            sys.stderr = old_stderr
 
-        # 4. Extract errors and warnings from PyX12 JSON output
-        fd_json.seek(0)
-        json_raw = fd_json.read().strip()
+        # 4. Extract errors and warnings from PyX12 output
+        output_str = captured_output.getvalue().strip()
         errors = []
         warnings = []
 
-        if json_raw:
-            try:
-                tree_data = json.loads(json_raw)
-                self._extract_pyx12_issues(tree_data, errors, warnings)
-            except Exception as json_parse_err:
-                logger.error("Failed to parse PyX12 JSON output: %s", json_parse_err)
+        if not is_valid_doc or output_str:
+            for line in output_str.split('\n'):
+                line = line.strip()
+                if line:
+                    import re
+                    line_num = 0
+                    m = re.search(r'Line:(\d+)', line)
+                    if m:
+                        line_num = int(m.group(1))
+
+                    if "is not a valid code" in line or "warning" in line.lower():
+                        warnings.append({
+                            "line": line_num,
+                            "segment": "X12",
+                            "element": None,
+                            "severity": "warning",
+                            "code": "PYX12_CODE_WARNING",
+                            "message": line
+                        })
+                    else:
+                        errors.append({
+                            "line": line_num,
+                            "segment": "X12",
+                            "element": None,
+                            "severity": "error",
+                            "code": "PYX12_ERR",
+                            "message": line
+                        })
 
         overall_valid = is_valid_doc and (len(errors) == 0)
 
@@ -165,37 +180,6 @@ class PyX12Validator:
             "segment_summary": segment_summary
         }
 
-    def _extract_pyx12_issues(self, node, errors, warnings):
-        """
-        Recursively extract errors and warnings from PyX12 JSON validation report structure.
-        """
-        if isinstance(node, dict):
-            cur_line = node.get("cur_line", 0)
-            seg_id = node.get("seg_id") or node.get("name") or "X12"
-
-            for err in node.get("errors", []):
-                if isinstance(err, dict):
-                    code = str(err.get("err_cde") or "PYX12_ERR")
-                    msg = str(err.get("err_str") or "PyX12 validation error")
-                    val = err.get("err_val")
-                    if val:
-                        msg += f" (Value: '{val}')"
-                    errors.append({
-                        "line": cur_line,
-                        "segment": seg_id,
-                        "element": None,
-                        "severity": "error",
-                        "code": code,
-                        "message": msg
-                    })
-
-            for key, val in node.items():
-                if key != "errors":
-                    self._extract_pyx12_issues(val, errors, warnings)
-
-        elif isinstance(node, list):
-            for item in node:
-                self._extract_pyx12_issues(item, errors, warnings)
 
 
 class EDI835Validator:
