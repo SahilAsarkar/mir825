@@ -87,28 +87,35 @@ export default function ConnectionsView({
 
   const [testResult, setTestResult] = useState(null);
 
+  const prevConfigStr = useRef(null);
+
   useEffect(() => {
     if (activeConfig) {
-      setSameServer(activeConfig.use_same_server !== false);
-      if (activeConfig.use_same_server !== false) {
-        if (activeConfig.host) setUniHost(activeConfig.host);
-        if (activeConfig.port) setUniPort(String(activeConfig.port));
-        if (activeConfig.username) setUniUser(activeConfig.username);
-        if (activeConfig.auth_method) setUniAuth(activeConfig.auth_method);
-        if (activeConfig.inbound_837_folder) setUniDir837(activeConfig.inbound_837_folder);
-        if (activeConfig.inbound_835_folder) setUniDir835(activeConfig.inbound_835_folder);
-        if (activeConfig.outbound_mir_folder) setUniDirMir(activeConfig.outbound_mir_folder);
-      } else {
-        if (activeConfig.host) setInHost(activeConfig.host);
-        if (activeConfig.port) setInPort(String(activeConfig.port));
-        if (activeConfig.username) setInUser(activeConfig.username);
-        if (activeConfig.inbound_837_folder) setInDir837(activeConfig.inbound_837_folder);
-        if (activeConfig.inbound_835_folder) setInDir835(activeConfig.inbound_835_folder);
-
-        if (activeConfig.outbound_host) setOutHost(activeConfig.outbound_host);
-        if (activeConfig.outbound_port) setOutPort(String(activeConfig.outbound_port));
-        if (activeConfig.outbound_username) setOutUser(activeConfig.outbound_username);
-        if (activeConfig.outbound_mir_folder) setOutDirMir(activeConfig.outbound_mir_folder);
+      const currentStr = JSON.stringify(activeConfig);
+      if (prevConfigStr.current !== currentStr) {
+        prevConfigStr.current = currentStr;
+        
+        setSameServer(activeConfig.use_same_server !== false);
+        if (activeConfig.use_same_server !== false) {
+          if (activeConfig.host) setUniHost(activeConfig.host);
+          if (activeConfig.port) setUniPort(String(activeConfig.port));
+          if (activeConfig.username) setUniUser(activeConfig.username);
+          if (activeConfig.auth_method) setUniAuth(activeConfig.auth_method);
+          if (activeConfig.inbound_837_folder) setUniDir837(activeConfig.inbound_837_folder);
+          if (activeConfig.inbound_835_folder) setUniDir835(activeConfig.inbound_835_folder);
+          if (activeConfig.outbound_mir_folder) setUniDirMir(activeConfig.outbound_mir_folder);
+        } else {
+          if (activeConfig.host) setInHost(activeConfig.host);
+          if (activeConfig.port) setInPort(String(activeConfig.port));
+          if (activeConfig.username) setInUser(activeConfig.username);
+          if (activeConfig.inbound_837_folder) setInDir837(activeConfig.inbound_837_folder);
+          if (activeConfig.inbound_835_folder) setInDir835(activeConfig.inbound_835_folder);
+  
+          if (activeConfig.outbound_host) setOutHost(activeConfig.outbound_host);
+          if (activeConfig.outbound_port) setOutPort(String(activeConfig.outbound_port));
+          if (activeConfig.outbound_username) setOutUser(activeConfig.outbound_username);
+          if (activeConfig.outbound_mir_folder) setOutDirMir(activeConfig.outbound_mir_folder);
+        }
       }
     }
   }, [activeConfig]);

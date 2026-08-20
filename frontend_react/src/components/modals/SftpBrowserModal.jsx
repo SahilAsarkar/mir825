@@ -21,12 +21,12 @@ export default function SftpBrowserModal({ isOpen, onClose, config, initialPath,
       const payload = {
         path: pathToFetch,
         host: config.host,
-        port: config.port,
-        username: config.username,
-        password: config.password,
-        ssh_key: config.ssh_key,
-        auth_method: config.auth_method,
-        trust_unknown_key: config.trust_unknown_key
+        port: parseInt(config.port || "22", 10),
+        username: config.username || config.user,
+        password: config.password || config.pass,
+        ssh_key: config.ssh_key || config.sshKey,
+        auth_method: config.auth_method || config.auth,
+        trust_unknown_key: config.trust_unknown_key !== undefined ? config.trust_unknown_key : true
       };
 
       const token = localStorage.getItem('onesmarter_admin_token');

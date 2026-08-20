@@ -85,7 +85,7 @@ def tracked_files_list(request):
     input_dir = dirs["input"]
     archive_dir = dirs["archive"]
 
-    records = EDI835File.objects.all().order_by("-uploaded_at")[:200]
+    records = EDI835File.objects.all()[:200]
     data = []
     for r in records:
         in_sftp = r.present_in_sftp

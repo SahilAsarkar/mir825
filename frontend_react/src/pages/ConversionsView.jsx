@@ -574,13 +574,18 @@ export default function ConversionsView({
                       ? "PyX12 Engine: All envelope headers and segment rules passed. Ready for Process MIR."
                       : "PyX12 Engine: Structural or syntax errors found.")}
                 </div>
-                {validationReport.errors && validationReport.errors.length > 0 && (
+                {(validationReport.errors?.length > 0 || validationReport.warnings?.length > 0) && (
                   <div style={{ marginTop: "10px", fontSize: "12px" }}>
-                    <strong>Detailed Errors:</strong>
+                    <strong>Detailed Validation Output:</strong>
                     <ul style={{ paddingLeft: "20px", marginTop: "4px", marginBottom: "0" }}>
-                      {validationReport.errors.map((err, i) => (
-                        <li key={i} style={{ marginBottom: "2px" }}>
-                          Line {err.line || "?"}, Segment {err.segment || "?"}: {err.message}
+                      {validationReport.errors?.map((err, i) => (
+                        <li key={`err-${i}`} style={{ marginBottom: "2px", color: "var(--invalid)" }}>
+                          [Error] Line {err.line || "?"}, Segment {err.segment || "?"}: {err.message}
+                        </li>
+                      ))}
+                      {validationReport.warnings?.map((warn, i) => (
+                        <li key={`warn-${i}`} style={{ marginBottom: "2px", color: "var(--warning, #b38000)" }}>
+                          [Warning] Line {warn.line || "?"}, Segment {warn.segment || "?"}: {warn.message}
                         </li>
                       ))}
                     </ul>

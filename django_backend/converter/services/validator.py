@@ -124,11 +124,13 @@ class PyX12Validator:
         sys.stderr = captured_output
 
         is_valid_doc = False
+        val_err_msg = ""
         try:
             is_valid_doc = pyx12.x12n_document.x12n_document(param, src_val, None, None)
         except Exception as val_err:
             logger.error("PyX12 validation exception: %s", val_err)
             is_valid_doc = False
+            val_err_msg = str(val_err)
         finally:
             sys.stdout = old_stdout
             sys.stderr = old_stderr
@@ -137,6 +139,16 @@ class PyX12Validator:
         output_str = captured_output.getvalue().strip()
         errors = []
         warnings = []
+
+        if val_err_msg:
+            errors.append({
+                "line": 0,
+                "segment": "ISA",
+                "element": None,
+                "severity": "error",
+                "code": "PYX12_PARSE_ERROR",
+                "message": f"PyX12 parsing error: {val_err_msg}"
+            })
 
         if not is_valid_doc or output_str:
             for line in output_str.split('\n'):
